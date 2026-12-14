@@ -1,0 +1,26 @@
+diff --git a/programs/pluto/server.c b/programs/pluto/server.c
+index 69bc940ed7..a389182b56 100644
+--- a/programs/pluto/server.c
++++ b/programs/pluto/server.c
+@@ -1084,11 +1084,20 @@ void init_server(struct logger *logger)
+ 	 * https://github.com/libevent/libevent/issues/1831
+ 	 */
+ 	struct event_config *cfg = event_config_new();
++	#if defined(LIBEVENT_VERSION_NUMBER) && LIBEVENT_VERSION_NUMBER >= 0x02010000
++	/*
++	 * Disable max dispatch interval which forces the run of global events
++	 * EVENT_PRIORITY_GLOBAL such as pluto heartbeat message to systemd.
++	 * Disabling this will restore priority inversion scenario where
++	 * heartbeat is considered less prioritary in high-load context.
++	 * If systemd does not receive the heartbeat in 200s it may restart the
++	 * pluto process which will renegotiates the connection.
++	 */
+ 	struct timeval one_second = from_seconds(1);
+ 	event_config_set_max_dispatch_interval(cfg, &one_second,
+ 					       /*no-nr-events-limit*/-1,
+ 					       EVENT_PRIORITY_GLOBAL-1);
+-
++	#endif
+ 	/* now do anything */
+ 	ldbg(logger, "creating event base");
+ 	pluto_eb = event_base_new_with_config(cfg);

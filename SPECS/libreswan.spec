@@ -6,6 +6,11 @@
 # minimum version for support for rhbz#1651314
 # should prob update for nss with IKEv1 quick mode support
 %global nss_version 3.53.1
+# USE_XFRM_HEADER_COPY=true: Copy a backward compatible xfrm.h header to avoid compiling against new kernel headers.
+# USE_DH2=false: Disable Diffie-Hellman key exchange broken upstream. It is considered weak anyway and we are using PSK.
+# USE_ML_KEM_768=false : Requires nss>3.118
+# USE_ML_KEM_1024=false : Requires nss>3.118
+# USE_EDDSA=false: Requires nss>=3.99
 %global libreswan_config \\\
     FINALLIBEXECDIR=%{_libexecdir}/ipsec \\\
     FINALMANDIR=%{_mandir} \\\
@@ -27,7 +32,10 @@
     USE_NSS_KDF=true \\\
     USE_SECCOMP=true \\\
     USE_AUTHPAM=true \\\
-    USE_DH2=true \\\
+    USE_XFRM_HEADER_COPY=true \\\
+    USE_ML_KEM_768=false \\\
+    USE_ML_KEM_1024=false \\\
+    USE_EDDSA=false
 %{nil}
 
 #global prever rc1
@@ -35,8 +43,8 @@
 Name: libreswan
 Summary: IPsec implementation with IKEv1 and IKEv2 keying protocols
 # version is generated in the release script
-Version: 4.12
-Release: 2.3.4%{?dist}
+Version: 5.4.2
+Release: 1%{?dist}
 License: GPLv2
 Url: https://libreswan.org/
 
@@ -47,18 +55,8 @@ Source2: https://download.libreswan.org/cavs/ikev1_psk.fax.bz2
 Source3: https://download.libreswan.org/cavs/ikev2.fax.bz2
 %endif
 
-Patch1: libreswan-4.3-maintain-different-v1v2-split.patch
-Patch2: libreswan-3.32-1861360-nodefault-rsa-pss.patch
-Patch3: libreswan-4.1-maintain-obsolete-keywords.patch
-Patch6: libreswan-4.3-1934186-config.patch
-Patch7: libreswan-4.9-2176248-authby-rsasig.patch
-Patch8: libreswan-4.12-ikev2-auth-delete-state.patch
-
 # XCP-ng patches
-Patch1000: cve-2024-3652.patch
-Patch1001: libreswan-4.12-CVE-2026-12413.patch
-Patch1002: libreswan-4.12-CVE-2026-50721.patch
-Patch1003: libreswan-4.12-CVE-2026-50722.patch
+Patch1000: libreswan-5.4-fix-libevent-warnings.patch
 
 BuildRequires: audit-libs-devel
 BuildRequires: bison
@@ -175,8 +173,8 @@ bunzip2 *.fax.bz2
 : CAVS tests passed
 
 # Some of these tests will show ERROR for negative testing - it will exit on real errors
-%{buildroot}%{_libexecdir}/ipsec/algparse -tp || { echo prooposal test failed; exit 1; }
-%{buildroot}%{_libexecdir}/ipsec/algparse -ta || { echo algorithm test failed; exit 1; }
+%{buildroot}%{_libexecdir}/ipsec/algparse --tp || { echo prooposal test failed; exit 1; }
+%{buildroot}%{_libexecdir}/ipsec/algparse --ta || { echo algorithm test failed; exit 1; }
 : Algorithm parser tests passed
 
 # self test for pluto daemon - this also shows which algorithms it allows in FIPS mode
@@ -215,6 +213,10 @@ certutil -N -d sql:$tmpdir --empty-password
 %attr(0644,root,root) %doc %{_mandir}/*/*
 
 %changelog
+* Mon Dec 14 2026 Yohan Pipereau <yohan.pipereau@vates.tech> - 5.4.2-1
+- Update to libreswan 5.4.2 to fix IPSEC one-way tunneling.
+  Disable setting libevent max dispatch interval to avoid priority inversion in pluto which is unsupported with v2.0.21.
+
 * Thu Sep 03 2026 Stefanos Gerangelos <stefanos.gerangelos@vates.tech> - 4.12-2.3.4
 - Remove DNSSEC, to drop dependency on ldns and unbound (to avoid the regular security updates that comes with it)
 
